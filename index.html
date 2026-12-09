@@ -21,10 +21,6 @@ video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .p-cut{background:var(--acc);color:#111}.p-idle{background:var(--ok);color:#111}
 .sig{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;align-items:center}
 .sig b{font-weight:600}
-.meter{position:relative;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
-.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--blue)}
-.meter i.on{background:var(--acc)}
-.meter s{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.7}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 button{flex:1;min-width:90px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600}
 button.pri{background:var(--acc);color:#111;border-color:var(--acc)}
@@ -49,7 +45,7 @@ ul{margin:6px 0 0;padding-left:20px;font-size:14px}
 <div class="stage">
   <video id="vid" playsinline muted></video>
   <canvas id="ov"></canvas>
-  <div class="hint" id="hint">Toque em <b>Ligar</b>. O app usa a câmera e o microfone.</div>
+  <div class="hint" id="hint">Toque em <b>Ligar</b>. O app usa só a câmera.</div>
 </div>
 
 <div class="count">
@@ -65,8 +61,6 @@ ul{margin:6px 0 0;padding-left:20px;font-size:14px}
 
 <div class="card sig">
   <b>Tela</b><span id="scr">—</span>
-  <b>Som</b><div class="meter"><i id="sndBar"></i><s id="sndThrMark"></s></div>
-  <span></span><span class="sub" id="sndTxt">microfone desligado</span>
 </div>
 
 <div class="row">
@@ -84,19 +78,13 @@ ul{margin:6px 0 0;padding-left:20px;font-size:14px}
   <b>Como funciona</b>
   <ul>
     <li><b>Começo:</b> tela <i>Repetir o último trabalho?</i> (botões casinha e voltar).</li>
-    <li><b>Meio:</b> tela de corte (botões <i>Pausa</i> e <i>Cancelar</i>) por 2 s, ou som do motor.</li>
-    <li><b>Fim:</b> volta para a tela inicial (4 botões) e conta 1. Se a câmera não enxergar, o fim do som do motor também conta.</li>
+    <li><b>Meio:</b> tela de corte (botões <i>Pausa</i> e <i>Cancelar</i>) por 2 s.</li>
+    <li><b>Fim:</b> volta para a tela inicial (4 botões) e conta 1. Pausa e mão na frente no meio do corte não atrapalham.</li>
   </ul>
   <div class="sub" style="margin-top:6px">Não precisa calibrar: aponte a câmera para a parte de baixo da tela da Camy, de qualquer ângulo, com os botões azuis inteiros na imagem. Os retângulos coloridos mostram o que o app está vendo.</div>
 </div>
 
 <div class="card">
-  <label><input type="checkbox" id="useSnd"> Usar o som do motor como segunda prova</label>
-  <label for="sndThr">Sensibilidade do som: motor = <b id="sndThrTxt"></b> dB acima do silêncio</label>
-  <input type="range" id="sndThr" min="3" max="25" step="1">
-  <label for="quiet">Fim pelo som: motor parado há <b id="quietTxt"></b> s</label>
-  <input type="range" id="quiet" min="2" max="30" step="1">
-  <label><input type="checkbox" id="beepEnd"> Contar também pelo bipe da máquina (ligue se o indicador mostrar "bipe" ao terminar)</label>
   <label><input type="checkbox" id="needConf"> Contar só cortes iniciados pelo botão Repetir</label>
   <label><input type="checkbox" id="beep"> Vibrar e bipar ao contar</label>
 </div>
@@ -104,6 +92,7 @@ ul{margin:6px 0 0;padding-left:20px;font-size:14px}
 <div class="card">
   <b>Registro</b> <span class="sub">(mais recente primeiro)</span>
   <ol id="log" reversed></ol>
+  <div class="row"><button id="bDup">Remover duplicados</button></div>
 </div>
 </main>
 
@@ -123,7 +112,7 @@ const KEY = 'camyCounter.v3';
 const NAMES = {home: 'Início (fim)', confirm: 'Confirmar (começo)', cut: 'Cortando (meio)', none: 'não reconhecida'};
 const COLORS = {home: '#3ccf8e', confirm: '#6aa8ff', cut: '#ffb020', none: '#888'};
 
-let S = {count: 0, log: [], useSnd: true, sndThr: 10, quiet: 6, beepEnd: false, needConf: true, beep: true};
+let S = {count: 0, log: [], needConf: true, beep: true};
 try {
   const old = JSON.parse(localStorage.getItem('camyCounter.v2') || 'null');
   if (old) { S.count = old.count || 0; S.log = old.log || []; }
@@ -134,15 +123,13 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const pad = n => String(n).padStart(2, '0');
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
 const WHY = {tela: 'voltou ao Início', som: 'motor parou', bipe: 'bipe', manual: 'manual'};
-function fmt(e){ const d = new Date(e.t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR') + (e.d ? '  ' + mmss(e.d) : '') + (e.r ? '  · ' + (WHY[e.r] || e.r) : ''); }
+function fmt(e){ const d = new Date(e.t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR') + (e.d ? '  ' + mmss(e.d) : '') + (e.r ? '  · fim: ' + (WHY[e.r] || e.r) : '') + (e.s ? ' · início: ' + (e.s === 'som' ? 'som' : 'tela') : ''); }
 function todayCount(){ const d = new Date().toDateString(); return S.log.filter(e => new Date(e.t).toDateString() === d).length; }
 function render(){
   $('num').textContent = S.count; $('ecoNum').textContent = S.count; $('today').textContent = 'hoje: ' + todayCount();
   const ol = $('log'); ol.innerHTML = '';
   S.log.slice(-200).reverse().forEach(e => { const li = document.createElement('li'); li.textContent = fmt(e); ol.appendChild(li); });
-  $('useSnd').checked = S.useSnd; $('beepEnd').checked = S.beepEnd; $('needConf').checked = S.needConf; $('beep').checked = S.beep;
-  $('sndThr').value = S.sndThr; $('sndThrTxt').textContent = S.sndThr;
-  $('quiet').value = S.quiet; $('quietTxt').textContent = S.quiet;
+  $('needConf').checked = S.needConf; $('beep').checked = S.beep;
 }
 const hint = t => $('hint').innerHTML = t;
 function addCount(n, extra){
@@ -192,68 +179,28 @@ function drawOverlay(){
   }
 }
 
-// ---------- Som ----------
-let actx = null, analyser = null, fbuf = null, floor = null, level = -100, loudSince = 0, lastLoud = 0, beepTicks = 0, lastBeep = 0;
-let sndActive = false;
-function startAudio(stream){
-  if (!stream.getAudioTracks().length) return;
-  actx = new AudioContext();
-  analyser = actx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = .3;
-  actx.createMediaStreamSource(stream).connect(analyser);
-  fbuf = new Float32Array(analyser.frequencyBinCount);
-}
-function soundTick(){
-  if (!analyser) return;
-  if (actx.state === 'suspended') actx.resume();
-  analyser.getFloatFrequencyData(fbuf);
-  const hz = actx.sampleRate / analyser.fftSize, now = Date.now();
-  // energia na faixa do motor (100 Hz a 6 kHz)
-  let e = 0; const a = Math.round(100 / hz), b = Math.round(6000 / hz);
-  for (let i = a; i < b; i++) e += Math.pow(10, fbuf[i] / 10);
-  level = 10 * Math.log10(e + 1e-12);
-  // fundo: desce rápido, sobe devagar (~3 dB por minuto); assim aprende o silêncio da sala sozinho
-  if (floor === null || level < floor) floor = floor === null ? level : floor * .8 + level * .2; else if (!sndActive && !cutting) floor += .005;
-  const over = level - floor;
-  if (over > S.sndThr) { if (!loudSince) loudSince = now; lastLoud = now; } else if (over < S.sndThr * .6) loudSince = 0;
-  sndActive = loudSince && now - loudSince > 1000;
-  // bipe: um pico estreito e forte entre 1 e 6 kHz
-  let pk = -200; const a2 = Math.round(1000 / hz), band = [];
-  for (let i = a2; i < b; i++) { band.push(fbuf[i]); if (fbuf[i] > pk) pk = fbuf[i]; }
-  band.sort((p, q) => p - q);
-  const prom = pk - band[band.length >> 1];
-  beepTicks = prom > 35 && pk > -60 ? beepTicks + 1 : 0;
-  if (beepTicks === 2) lastBeep = now;
-  const pct = Math.max(0, Math.min(100, over / 30 * 100));
-  $('sndBar').style.width = pct + '%'; $('sndBar').className = sndActive ? 'on' : '';
-  $('sndThrMark').style.left = Math.min(100, S.sndThr / 30 * 100) + '%';
-  $('sndTxt').textContent = (sndActive ? 'motor ligado' : 'silêncio') + ' · ' + over.toFixed(0) + ' dB acima do fundo' + (now - lastBeep < 3000 ? ' · bipe!' : '');
-}
-
 // ---------- Decisão: começo, meio e fim ----------
-let running = false, cutting = false, cutStart = 0, cutSnd = false, needHome = false;
+let running = false, cutting = false, cutStart = 0, needHome = false;
+let confirmedAt = 0, lastCount = 0, startWhy = '';
 function decide(){
   const now = Date.now(), stableFor = st => raw === st ? now - rawSince : 0;
   if (!running) return;
-  const snd = S.useSnd && analyser;
   if (!cutting) {
-    if (raw === 'home' && stableFor('home') > 1000) needHome = false;
-    if (raw === 'confirm') needHome = false;
-    const confOk = !S.needConf || now - seen.confirm < 90000;
+    if (stableFor('home') > 1000) needHome = false;
+    if (stableFor('confirm') > 600) { confirmedAt = now; needHome = false; }
+    // cada corte precisa de uma tela Confirmar NOVA, vista depois da última contagem
+    const fresh = confirmedAt > lastCount && now - confirmedAt < 90000;
+    const confOk = S.needConf ? fresh : true;
     const cutScreen = stableFor('cut') > 2000;
-    const cutBySound = snd && sndActive && now - loudSince > 3000 && now - Math.max(seen.confirm, seen.cut) < 20000;
-    if (!needHome && confOk && (cutScreen || cutBySound)) {
-      cutting = true; cutStart = cutScreen ? rawSince : now; cutSnd = false; seen.confirm = 0;
+    if (!needHome && now - lastCount > 5000 && confOk && cutScreen) {
+      cutting = true; cutStart = rawSince; confirmedAt = 0; startWhy = 'tela';
       hint('Corte em andamento. Conta quando voltar para a tela inicial.');
     }
   } else {
-    if (snd && sndActive) cutSnd = true;
-    let why = null;
-    if (stableFor('home') > 1500) why = 'tela';
-    else if (snd && cutSnd && now - lastLoud > S.quiet * 1000 && now - seen.cut > S.quiet * 1000) why = 'som';
-    else if (snd && S.beepEnd && now - lastBeep < 500 && now - cutStart > 5000) why = 'bipe';
+    const why = stableFor('home') > 1500 ? 'tela' : null;
     if (why) {
       const dur = now - cutStart;
-      cutting = false; needHome = why !== 'tela';
+      cutting = false; lastCount = now;
       addCount(1, {d: dur, r: why}); feedback();
       hint('Corte contado (' + mmss(dur) + ', ' + WHY[why] + ').');
     }
@@ -271,16 +218,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 async function start(){
   const video = {facingMode: {ideal: 'environment'}, width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 10, max: 15}};
-  const audio = {echoCancellation: false, noiseSuppression: false, autoGainControl: false};
   let st;
-  try { st = await navigator.mediaDevices.getUserMedia({video, audio: S.useSnd ? audio : false}); }
-  catch (e) {
-    try { st = await navigator.mediaDevices.getUserMedia({video}); hint('Microfone indisponível: usando só a câmera.'); }
-    catch (e2) { hint('<span class="err">Não foi possível abrir a câmera: ' + (e2.name || e2) + '. Use o Chrome e permita câmera e microfone.</span>'); return false; }
-  }
+  try { st = await navigator.mediaDevices.getUserMedia({video, audio: false}); }
+  catch (e) { hint('<span class="err">Não foi possível abrir a câmera: ' + (e.name || e) + '. Use o Chrome e permita a câmera.</span>'); return false; }
   vid.srcObject = st; await vid.play();
-  startAudio(st);
-  setInterval(screenTick, 333); setInterval(soundTick, 100); setInterval(decide, 250);
+  setInterval(screenTick, 333); setInterval(decide, 250);
   $('bOn').disabled = true; $('bRun').disabled = false; $('bEco').disabled = false;
   running = true; keepAwake();
   hint('Contando. Aponte para os botões de baixo da tela da Camy.');
@@ -301,12 +243,27 @@ function ask(txt, fn){ $('dlgTxt').textContent = txt; dlgAct = fn; $('dlg').clas
 $('dNo').onclick = () => $('dlg').classList.remove('show');
 $('dYes').onclick = () => { dlgAct && dlgAct(); $('dlg').classList.remove('show'); };
 $('bReset').onclick = () => ask('Zerar o contador e apagar o registro?', () => { S.count = 0; S.log = []; save(); render(); });
+// Duplicados da versão com som: contagem que terminou "pelo som/bipe" até 90 s depois de outra contagem
+function findDups(){
+  const out = [];
+  for (let i = 1; i < S.log.length; i++) {
+    const e = S.log[i], p = S.log[i - 1];
+    if ((e.r === 'som' || e.r === 'bipe' || e.s === 'som') && e.t - p.t < 90000) out.push(i);
+  }
+  return out;
+}
+$('bDup').onclick = () => {
+  const d = findDups();
+  if (!d.length) { hint('Nenhuma contagem duplicada encontrada no registro.'); return; }
+  ask('Encontrei ' + d.length + ' contagem(ns) duplicada(s) (terminadas pelo som logo depois de outra). Remover do registro e descontar do total?', () => {
+    const set = new Set(d);
+    S.log = S.log.filter((e, i) => !set.has(i));
+    S.count = Math.max(0, S.count - d.length);
+    save(); render(); hint(d.length + ' duplicada(s) removida(s).');
+  });
+};
 $('bPlus').onclick = () => addCount(1);
 $('bMinus').onclick = () => { if (S.count > 0) addCount(-1); };
-$('useSnd').onchange = e => { S.useSnd = e.target.checked; save(); if (S.useSnd && vid.srcObject && !analyser) hint('Recarregue a página para ligar o microfone.'); };
-$('sndThr').oninput = e => { S.sndThr = +e.target.value; save(); render(); };
-$('quiet').oninput = e => { S.quiet = +e.target.value; save(); render(); };
-$('beepEnd').onchange = e => { S.beepEnd = e.target.checked; save(); };
 $('needConf').onchange = e => { S.needConf = e.target.checked; save(); };
 $('beep').onchange = e => { S.beep = e.target.checked; save(); };
 addEventListener('resize', drawOverlay);
