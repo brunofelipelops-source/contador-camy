@@ -84,8 +84,6 @@ ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-
 </div>
 
 <div class="card">
-  <label for="minDur">Contar só cortes com pelo menos <b id="minDurTxt"></b> s (ignora cancelados)</label>
-  <input type="range" id="minDur" min="0" max="120" step="1">
   <label for="tol">Tolerância de reconhecimento (<b id="tolTxt"></b>)</label>
   <input type="range" id="tol" min="5" max="45" step="1">
   <label><input type="checkbox" id="needConf"> Contar só se passou pela tela Confirmar (só o botão Repetir)</label>
@@ -93,7 +91,7 @@ ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-
 </div>
 
 <div class="card">
-  <b>Registro</b> <span class="sub">(mais recente primeiro, com duração do corte)</span>
+  <b>Registro</b> <span class="sub">(mais recente primeiro, com tempo do corte até voltar ao Início)</span>
   <ol id="log" reversed></ol>
 </div>
 </main>
@@ -133,7 +131,7 @@ if (S.grid) { GW = S.grid[0]; GH = S.grid[1]; work.width = GW; work.height = GH;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 let loop = null, running = false, wake = null, drag = null, p0 = null, audio = null;
-let raw = null, rawN = 0, stable = null, cutStart = 0, cutViaConf = false, confAt = 0;
+let raw = null, rawN = 0, stable = null, cutStart = 0, confAt = 0;
 
 const pad = n => String(n).padStart(2, '0');
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
@@ -145,7 +143,6 @@ function render(){
   const ol = $('log'); ol.innerHTML = '';
   S.log.slice(-200).reverse().forEach(e => { const li = document.createElement('li'); li.textContent = fmt(e); ol.appendChild(li); });
   STATES.forEach(k => $('n-' + k).textContent = '(' + S.tpl[k].length + ')');
-  $('minDur').value = S.minDur; $('minDurTxt').textContent = S.minDur;
   $('tol').value = S.tol; $('tolTxt').textContent = S.tol;
   $('needConf').checked = S.needConf; $('beep').checked = S.beep;
   $('bRun').disabled = !vid.srcObject || STATES.some(k => !S.tpl[k].length) || !S.roi;
@@ -200,16 +197,23 @@ function classify(f){
   return ds[best] <= S.tol ? best : 'unk';
 }
 
+// Regra: depois que a tela Cortando aparece, tudo é ignorado (pausa, mão na frente, outras telas)
+// até a faixa voltar para a tela Início. Aí conta 1, sem importar o tempo.
+let cutting = false;
 function onStable(k){
-  const now = Date.now(), prev = stable;
+  const now = Date.now();
   stable = k;
-  if (k === 'confirm') confAt = now;
-  if (k === 'cut' && prev !== 'cut'){ cutStart = now; cutViaConf = now - confAt < 120000; }
-  if (prev === 'cut' && k !== 'cut'){
+  if (!cutting){
+    if (k === 'confirm') confAt = now;
+    if (k === 'home') confAt = 0;   // voltou sem confirmar
+    if (k === 'cut'){
+      if (!S.needConf || confAt){ cutting = true; cutStart = now; hint('Corte em andamento. Conta quando voltar para a tela Início.'); }
+      else hint('Tela de corte sem passar por Confirmar: não será contada.');
+    }
+  } else if (k === 'home'){
     const dur = now - cutStart;
-    if (dur >= S.minDur * 1000 && (!S.needConf || cutViaConf)){ addCount(1, dur); feedback(); hint('Corte contado (' + mmss(dur) + ').'); }
-    else hint('Ignorado: ' + (dur < S.minDur * 1000 ? 'corte curto/cancelado (' + mmss(dur) + ')' : 'não passou pela tela Confirmar') + '.');
-    confAt = 0;
+    cutting = false; confAt = 0;
+    addCount(1, dur); feedback(); hint('Corte contado (' + mmss(dur) + ').');
   }
 }
 
@@ -222,7 +226,7 @@ function tick(){
       rawN = k === raw ? rawN + 1 : 1; raw = k;
       if (rawN >= 2 && k !== stable) onStable(k);   // 2 leituras iguais seguidas (~1 s)
     }
-    if (running) showState(stable || 'unk', stable === 'cut' ? 'cortando ' + mmss(Date.now() - cutStart) : '');
+    if (running) showState(cutting ? 'cut' : (stable || 'unk'), cutting ? 'cortando ' + mmss(Date.now() - cutStart) : '');
   }
   if (!$('eco').classList.contains('show')) drawOverlay();
 }
@@ -279,7 +283,7 @@ STATES.forEach(k => $('g-' + k).onclick = () => {
 });
 
 $('bRun').onclick = () => {
-  running = !running; raw = null; rawN = 0; stable = null;
+  running = !running; raw = null; rawN = 0; stable = null; cutting = false; confAt = 0;
   $('bRun').textContent = running ? 'Pausar' : 'Iniciar';
   showState('unk'); hint(running ? 'Contando. Mantenha o celular parado.' : 'Pausado.');
   if (running) keepAwake(); else if (wake) { wake.release(); wake = null; }
@@ -295,7 +299,6 @@ $('bReset').onclick = () => ask('Zerar o contador e apagar o registro?', () => {
 $('bClear').onclick = () => ask('Apagar as amostras das 3 telas?', () => { S.tpl = {home: [], confirm: [], cut: []}; save(); render(); });
 $('bPlus').onclick = () => addCount(1);
 $('bMinus').onclick = () => { if (S.count > 0) addCount(-1); };
-$('minDur').oninput = e => { S.minDur = +e.target.value; save(); render(); };
 $('tol').oninput = e => { S.tol = +e.target.value; save(); render(); };
 $('needConf').onchange = e => { S.needConf = e.target.checked; save(); };
 $('beep').onchange = e => { S.beep = e.target.checked; save(); };
