@@ -11,26 +11,29 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 main{max-width:560px;margin:0 auto;padding:12px 12px 40px}
 h1{font-size:18px;margin:4px 0 10px;font-weight:600}
-.stage{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:52vh;margin:0 auto;touch-action:none}
-video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .hint{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:rgba(0,0,0,.6);font-size:14px;text-align:center}
 .count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .num{font-size:64px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .sub{color:var(--mute);font-size:14px}
-.state{font-size:14px;padding:5px 12px;border-radius:99px;background:var(--line);white-space:nowrap;text-align:center}
-.s-home{background:var(--ok);color:#111}.s-confirm{background:var(--blue);color:#111}.s-cut{background:var(--acc);color:#111}
+.pill{font-size:14px;padding:5px 12px;border-radius:99px;background:var(--line);white-space:nowrap;text-align:center}
+.p-cut{background:var(--acc);color:#111}.p-idle{background:var(--ok);color:#111}
+.sig{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;align-items:center}
+.sig b{font-weight:600}
+.meter{position:relative;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--blue)}
+.meter i.on{background:var(--acc)}
+.meter s{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.7}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 button{flex:1;min-width:90px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600}
 button.pri{background:var(--acc);color:#111;border-color:var(--acc)}
 button:disabled{opacity:.45}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
-.step{display:flex;align-items:center;gap:10px;margin:8px 0}
-.step button{flex:0 0 auto;min-width:118px;padding:10px}
-.step span{flex:1;font-size:14px}
-.dist{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
-label{display:block;margin:12px 0 2px;font-size:14px;color:var(--mute)}
+label{display:block;margin:10px 0 2px;font-size:14px;color:var(--mute)}
 input[type=range]{width:100%}
-ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+ol{margin:6px 0 0;padding-left:22px;max-height:220px;overflow:auto;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+ul{margin:6px 0 0;padding-left:20px;font-size:14px}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
 .dlg.show{display:flex}
 .dlg>div{background:var(--card);border-radius:12px;padding:18px;max-width:340px;width:100%}
@@ -43,10 +46,10 @@ ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-
 <body>
 <main>
 <h1>Contador de cortes · Camy 2</h1>
-<div class="stage" id="stage">
+<div class="stage">
   <video id="vid" playsinline muted></video>
   <canvas id="ov"></canvas>
-  <div class="hint" id="hint">Toque em <b>Ligar câmera</b></div>
+  <div class="hint" id="hint">Toque em <b>Ligar</b>. O app usa a câmera e o microfone.</div>
 </div>
 
 <div class="count">
@@ -55,28 +58,22 @@ ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-
     <div class="sub" id="today">hoje: 0</div>
   </div>
   <div>
-    <div class="state" id="state">parado</div>
+    <div class="pill" id="phase">parado</div>
     <div class="sub" id="timer" style="text-align:center;margin-top:4px"></div>
   </div>
 </div>
 
+<div class="card sig">
+  <b>Tela</b><span id="scr">—</span>
+  <b>Som</b><div class="meter"><i id="sndBar"></i><s id="sndThrMark"></s></div>
+  <span></span><span class="sub" id="sndTxt">microfone desligado</span>
+</div>
+
 <div class="row">
-  <button class="pri" id="bCam">Ligar câmera</button>
-  <button id="bRun" disabled>Iniciar</button>
+  <button class="pri" id="bOn">Ligar</button>
+  <button id="bRun" disabled>Pausar</button>
   <button id="bEco" disabled>Tela preta</button>
 </div>
-
-<div class="card">
-  <b>Ensinar as 3 telas</b>
-  <div class="sub">Aponte a câmera para a faixa dos botões de baixo da Camy e marque essa faixa arrastando o dedo na imagem (ou use a imagem toda). Depois, com cada tela aparecendo, toque no botão dela. Duas ou três amostras de cada ajudam.</div>
-  <div class="row"><button id="bFull">Usar imagem toda</button></div>
-  <div class="step"><button id="g-home">1. Início</button><span>4 botões: Configurar, Teste, Repetir, Pendrive <b id="n-home">0</b></span></div>
-  <div class="step"><button id="g-confirm">2. Confirmar</button><span>2 botões redondos: casinha e voltar <b id="n-confirm">0</b></span></div>
-  <div class="step"><button id="g-cut">3. Cortando</button><span>2 botões largos: Pausa e Cancelar <b id="n-cut">0</b></span></div>
-  <div class="dist" id="dist">Semelhança: —</div>
-  <div class="row"><button id="bClear">Apagar amostras</button></div>
-</div>
-
 <div class="row">
   <button id="bMinus">−1</button>
   <button id="bPlus">+1</button>
@@ -84,210 +81,217 @@ ol{margin:6px 0 0;padding-left:22px;max-height:200px;overflow:auto;font-variant-
 </div>
 
 <div class="card">
-  <label for="tol">Tolerância de reconhecimento (<b id="tolTxt"></b>)</label>
-  <input type="range" id="tol" min="5" max="45" step="1">
-  <label><input type="checkbox" id="needConf"> Contar só se passou pela tela Confirmar (só o botão Repetir)</label>
-  <label><input type="checkbox" id="beep"> Bipar e vibrar ao contar</label>
+  <b>Como funciona</b>
+  <ul>
+    <li><b>Começo:</b> tela <i>Repetir o último trabalho?</i> (botões casinha e voltar).</li>
+    <li><b>Meio:</b> tela de corte (botões <i>Pausa</i> e <i>Cancelar</i>) por 2 s, ou som do motor.</li>
+    <li><b>Fim:</b> volta para a tela inicial (4 botões) e conta 1. Se a câmera não enxergar, o fim do som do motor também conta.</li>
+  </ul>
+  <div class="sub" style="margin-top:6px">Não precisa calibrar: aponte a câmera para a parte de baixo da tela da Camy, de qualquer ângulo, com os botões azuis inteiros na imagem. Os retângulos coloridos mostram o que o app está vendo.</div>
 </div>
 
 <div class="card">
-  <b>Registro</b> <span class="sub">(mais recente primeiro, com tempo do corte até voltar ao Início)</span>
+  <label><input type="checkbox" id="useSnd"> Usar o som do motor como segunda prova</label>
+  <label for="sndThr">Sensibilidade do som: motor = <b id="sndThrTxt"></b> dB acima do silêncio</label>
+  <input type="range" id="sndThr" min="3" max="25" step="1">
+  <label for="quiet">Fim pelo som: motor parado há <b id="quietTxt"></b> s</label>
+  <input type="range" id="quiet" min="2" max="30" step="1">
+  <label><input type="checkbox" id="beepEnd"> Contar também pelo bipe da máquina (ligue se o indicador mostrar "bipe" ao terminar)</label>
+  <label><input type="checkbox" id="needConf"> Contar só cortes iniciados pelo botão Repetir</label>
+  <label><input type="checkbox" id="beep"> Vibrar e bipar ao contar</label>
+</div>
+
+<div class="card">
+  <b>Registro</b> <span class="sub">(mais recente primeiro)</span>
   <ol id="log" reversed></ol>
 </div>
 </main>
 
 <div id="eco"><div id="ecoNum">0</div><div id="ecoState">—</div><div style="font-size:13px">toque para voltar</div></div>
-
 <div class="dlg" id="dlg"><div>
   <p style="margin-top:0" id="dlgTxt"></p>
   <div class="row"><button id="dNo">Cancelar</button><button class="pri" id="dYes">Confirmar</button></div>
 </div></div>
 
+<script src="detector.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d');
-let GW = 32, GH = 8;  // grade ajustada ao formato da área marcada (faixa larga = 32x8)
-const work = document.createElement('canvas'); work.width = GW; work.height = GH;
-function setGrid(){
-  if (!S.roi || !vid.videoWidth) return;
-  const m = mapToVideo(S.roi), ar = m.w / Math.max(1, m.h);
-  GH = Math.max(4, Math.min(16, Math.round(Math.sqrt(256 / ar)))); GW = Math.max(4, Math.min(48, Math.round(256 / GH)));
-  if (S.grid && (S.grid[0] !== GW || S.grid[1] !== GH)) S.tpl = {home: [], confirm: [], cut: []};
-  S.grid = [GW, GH]; work.width = GW; work.height = GH; save();
-}
-const wctx = work.getContext('2d', {willReadFrequently: true});
-const KEY = 'camyCounter.v2';
-const STATES = ['home', 'confirm', 'cut'];
-const NAMES = {home: 'Início', confirm: 'Confirmar', cut: 'Cortando', unk: 'desconhecida'};
+const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently: true});
+const KEY = 'camyCounter.v3';
+const NAMES = {home: 'Início (fim)', confirm: 'Confirmar (começo)', cut: 'Cortando (meio)', none: 'não reconhecida'};
+const COLORS = {home: '#3ccf8e', confirm: '#6aa8ff', cut: '#ffb020', none: '#888'};
 
-let S = {count: 0, log: [], roi: null, tpl: {home: [], confirm: [], cut: []}, minDur: 10, tol: 20, needConf: true, beep: true};
+let S = {count: 0, log: [], useSnd: true, sndThr: 10, quiet: 6, beepEnd: false, needConf: true, beep: true};
 try {
-  const old = JSON.parse(localStorage.getItem('camyCounter.v1') || 'null');
-  if (old) { S.count = old.count || 0; S.log = (old.log || []).map(t => ({t})); }
+  const old = JSON.parse(localStorage.getItem('camyCounter.v2') || 'null');
+  if (old) { S.count = old.count || 0; S.log = old.log || []; }
   Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}'));
 } catch (e) {}
-if (S.grid) { GW = S.grid[0]; GH = S.grid[1]; work.width = GW; work.height = GH; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-
-let loop = null, running = false, wake = null, drag = null, p0 = null, audio = null;
-let raw = null, rawN = 0, stable = null, cutStart = 0, confAt = 0;
 
 const pad = n => String(n).padStart(2, '0');
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
-function fmt(e){ const d = new Date(e.t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR') + (e.d ? '  (' + mmss(e.d) + ')' : ''); }
+const WHY = {tela: 'voltou ao Início', som: 'motor parou', bipe: 'bipe', manual: 'manual'};
+function fmt(e){ const d = new Date(e.t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR') + (e.d ? '  ' + mmss(e.d) : '') + (e.r ? '  · ' + (WHY[e.r] || e.r) : ''); }
 function todayCount(){ const d = new Date().toDateString(); return S.log.filter(e => new Date(e.t).toDateString() === d).length; }
 function render(){
-  $('num').textContent = S.count; $('ecoNum').textContent = S.count;
-  $('today').textContent = 'hoje: ' + todayCount();
+  $('num').textContent = S.count; $('ecoNum').textContent = S.count; $('today').textContent = 'hoje: ' + todayCount();
   const ol = $('log'); ol.innerHTML = '';
   S.log.slice(-200).reverse().forEach(e => { const li = document.createElement('li'); li.textContent = fmt(e); ol.appendChild(li); });
-  STATES.forEach(k => $('n-' + k).textContent = '(' + S.tpl[k].length + ')');
-  $('tol').value = S.tol; $('tolTxt').textContent = S.tol;
-  $('needConf').checked = S.needConf; $('beep').checked = S.beep;
-  $('bRun').disabled = !vid.srcObject || STATES.some(k => !S.tpl[k].length) || !S.roi;
+  $('useSnd').checked = S.useSnd; $('beepEnd').checked = S.beepEnd; $('needConf').checked = S.needConf; $('beep').checked = S.beep;
+  $('sndThr').value = S.sndThr; $('sndThrTxt').textContent = S.sndThr;
+  $('quiet').value = S.quiet; $('quietTxt').textContent = S.quiet;
 }
-function showState(k, extra){
-  const s = $('state'); s.textContent = running ? NAMES[k] || k : (vid.srcObject ? 'pausado' : 'parado');
-  s.className = 'state ' + (running ? 's-' + k : '');
-  $('ecoState').textContent = running ? NAMES[k] || k : 'pausado';
-  $('timer').textContent = extra || '';
-}
-function hint(t){ $('hint').innerHTML = t; }
-
-function addCount(n, dur){
+const hint = t => $('hint').innerHTML = t;
+function addCount(n, extra){
   S.count = Math.max(0, S.count + n);
-  if (n > 0) S.log.push(dur ? {t: Date.now(), d: dur} : {t: Date.now()}); else S.log.pop();
+  if (n > 0) S.log.push(Object.assign({t: Date.now()}, extra || {r: 'manual'})); else S.log.pop();
   if (S.log.length > 5000) S.log = S.log.slice(-5000);
   save(); render();
 }
+let audioOut = null;
 function feedback(){
   if (!S.beep) return;
   try { navigator.vibrate && navigator.vibrate(150); } catch (e) {}
   try {
-    audio = audio || new AudioContext();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + .15);
+    audioOut = audioOut || new AudioContext();
+    const o = audioOut.createOscillator(), g = audioOut.createGain();
+    o.frequency.value = 660; g.gain.value = .12; o.connect(g).connect(audioOut.destination); o.start(); o.stop(audioOut.currentTime + .15);
   } catch (e) {}
 }
 
-// Mapeia o retângulo da tela (0..1 na área visível) para pixels do vídeo (object-fit: cover)
-function mapToVideo(r){
-  const W = ov.clientWidth, H = ov.clientHeight, vw = vid.videoWidth, vh = vid.videoHeight;
-  const sc = Math.max(W / vw, H / vh), ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
-  return {x: (r.x * W - ox) / sc, y: (r.y * H - oy) / sc, w: r.w * W / sc, h: r.h * H / sc};
-}
-function sample(){
-  const m = mapToVideo(S.roi);
-  wctx.drawImage(vid, m.x, m.y, m.w, m.h, 0, 0, GW, GH);
-  const d = wctx.getImageData(0, 0, GW, GH).data, f = [];
-  // RGB normalizado pelo brilho médio: tolera variação de luz ambiente
-  let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i+1] + d[i+2];
-  const k = 128 * 3 * (d.length / 4) / Math.max(1, sum);
-  for (let i = 0; i < d.length; i += 4) f.push(Math.min(255, d[i] * k) | 0, Math.min(255, d[i+1] * k) | 0, Math.min(255, d[i+2] * k) | 0);
-  return f;
-}
-const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length / 2.55; };
-function classify(f){
-  const ds = {};
-  STATES.forEach(k => ds[k] = S.tpl[k].length ? Math.min(...S.tpl[k].map(t => dist(f, t))) : Infinity);
-  const best = STATES.reduce((a, b) => ds[a] <= ds[b] ? a : b);
-  $('dist').textContent = 'Semelhança (menor = mais parecida): ' + STATES.map(k => NAMES[k] + ' ' + (isFinite(ds[k]) ? ds[k].toFixed(0) : '—')).join(' · ');
-  return ds[best] <= S.tol ? best : 'unk';
-}
-
-// Regra: depois que a tela Cortando aparece, tudo é ignorado (pausa, mão na frente, outras telas)
-// até a faixa voltar para a tela Início. Aí conta 1, sem importar o tempo.
-let cutting = false;
-function onStable(k){
+// ---------- Tela ----------
+const seen = {home: 0, confirm: 0, cut: 0};   // última vez que cada tela apareceu
+let raw = 'none', rawSince = 0, lastRes = null;
+function screenTick(){
+  if (vid.readyState < 2 || !vid.videoWidth) return;
+  const vw = vid.videoWidth, vh = vid.videoHeight, k = 320 / Math.max(vw, vh);
+  const W = Math.round(vw * k), H = Math.round(vh * k);
+  if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
+  wctx.drawImage(vid, 0, 0, W, H);
+  const res = CamyDetector.classify(wctx.getImageData(0, 0, W, H).data, W, H);
+  res.W = W; res.H = H; lastRes = res;
   const now = Date.now();
-  stable = k;
-  if (!cutting){
-    if (k === 'confirm') confAt = now;
-    if (k === 'home') confAt = 0;   // voltou sem confirmar
-    if (k === 'cut'){
-      if (!S.needConf || confAt){ cutting = true; cutStart = now; hint('Corte em andamento. Conta quando voltar para a tela Início.'); }
-      else hint('Tela de corte sem passar por Confirmar: não será contada.');
-    }
-  } else if (k === 'home'){
-    const dur = now - cutStart;
-    cutting = false; confAt = 0;
-    addCount(1, dur); feedback(); hint('Corte contado (' + mmss(dur) + ').');
-  }
-}
-
-function tick(){
-  if (vid.readyState < 2 || !S.roi) return;
-  const f = sample();
-  if (STATES.some(k => S.tpl[k].length)) {
-    const k = classify(f);
-    if (running && k !== 'unk'){
-      rawN = k === raw ? rawN + 1 : 1; raw = k;
-      if (rawN >= 2 && k !== stable) onStable(k);   // 2 leituras iguais seguidas (~1 s)
-    }
-    if (running) showState(cutting ? 'cut' : (stable || 'unk'), cutting ? 'cortando ' + mmss(Date.now() - cutStart) : '');
-  }
+  if (res.state !== raw) { raw = res.state; rawSince = now; }
+  if (res.state !== 'none') seen[res.state] = now;
+  $('scr').textContent = NAMES[res.state] + (res.state !== 'none' && now - rawSince > 600 ? ' ✓' : '');
   if (!$('eco').classList.contains('show')) drawOverlay();
 }
 function drawOverlay(){
-  const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
-  const r = drag || S.roi; if (!r) return;
-  octx.lineWidth = 4; octx.strokeStyle = running ? '#3ccf8e' : '#ffb020';
-  octx.strokeRect(r.x * W, r.y * H, r.w * W, r.h * H);
+  const W = ov.width = ov.clientWidth * devicePixelRatio, H = ov.height = ov.clientHeight * devicePixelRatio;
+  octx.clearRect(0, 0, W, H);
+  const r = lastRes; if (!r) return;
+  const sc = Math.min(W / r.W, H / r.H), ox = (W - r.W * sc) / 2, oy = (H - r.H * sc) / 2;
+  octx.lineWidth = 3;
+  for (const b of r.blobs) {
+    const inRow = r.row.includes(b);
+    octx.strokeStyle = inRow ? COLORS[r.state] : 'rgba(255,255,255,.35)';
+    octx.strokeRect(ox + b.x0 * sc, oy + b.y0 * sc, (b.x1 - b.x0 + 1) * sc, (b.y1 - b.y0 + 1) * sc);
+  }
 }
-function resize(){ ov.width = ov.clientWidth * devicePixelRatio; ov.height = ov.clientHeight * devicePixelRatio; drawOverlay(); }
-addEventListener('resize', resize);
 
+// ---------- Som ----------
+let actx = null, analyser = null, fbuf = null, floor = null, level = -100, loudSince = 0, lastLoud = 0, beepTicks = 0, lastBeep = 0;
+let sndActive = false;
+function startAudio(stream){
+  if (!stream.getAudioTracks().length) return;
+  actx = new AudioContext();
+  analyser = actx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = .3;
+  actx.createMediaStreamSource(stream).connect(analyser);
+  fbuf = new Float32Array(analyser.frequencyBinCount);
+}
+function soundTick(){
+  if (!analyser) return;
+  if (actx.state === 'suspended') actx.resume();
+  analyser.getFloatFrequencyData(fbuf);
+  const hz = actx.sampleRate / analyser.fftSize, now = Date.now();
+  // energia na faixa do motor (100 Hz a 6 kHz)
+  let e = 0; const a = Math.round(100 / hz), b = Math.round(6000 / hz);
+  for (let i = a; i < b; i++) e += Math.pow(10, fbuf[i] / 10);
+  level = 10 * Math.log10(e + 1e-12);
+  // fundo: desce rápido, sobe devagar (~3 dB por minuto); assim aprende o silêncio da sala sozinho
+  if (floor === null || level < floor) floor = floor === null ? level : floor * .8 + level * .2; else if (!sndActive && !cutting) floor += .005;
+  const over = level - floor;
+  if (over > S.sndThr) { if (!loudSince) loudSince = now; lastLoud = now; } else if (over < S.sndThr * .6) loudSince = 0;
+  sndActive = loudSince && now - loudSince > 1000;
+  // bipe: um pico estreito e forte entre 1 e 6 kHz
+  let pk = -200; const a2 = Math.round(1000 / hz), band = [];
+  for (let i = a2; i < b; i++) { band.push(fbuf[i]); if (fbuf[i] > pk) pk = fbuf[i]; }
+  band.sort((p, q) => p - q);
+  const prom = pk - band[band.length >> 1];
+  beepTicks = prom > 35 && pk > -60 ? beepTicks + 1 : 0;
+  if (beepTicks === 2) lastBeep = now;
+  const pct = Math.max(0, Math.min(100, over / 30 * 100));
+  $('sndBar').style.width = pct + '%'; $('sndBar').className = sndActive ? 'on' : '';
+  $('sndThrMark').style.left = Math.min(100, S.sndThr / 30 * 100) + '%';
+  $('sndTxt').textContent = (sndActive ? 'motor ligado' : 'silêncio') + ' · ' + over.toFixed(0) + ' dB acima do fundo' + (now - lastBeep < 3000 ? ' · bipe!' : '');
+}
+
+// ---------- Decisão: começo, meio e fim ----------
+let running = false, cutting = false, cutStart = 0, cutSnd = false, needHome = false;
+function decide(){
+  const now = Date.now(), stableFor = st => raw === st ? now - rawSince : 0;
+  if (!running) return;
+  const snd = S.useSnd && analyser;
+  if (!cutting) {
+    if (raw === 'home' && stableFor('home') > 1000) needHome = false;
+    if (raw === 'confirm') needHome = false;
+    const confOk = !S.needConf || now - seen.confirm < 90000;
+    const cutScreen = stableFor('cut') > 2000;
+    const cutBySound = snd && sndActive && now - loudSince > 3000 && now - Math.max(seen.confirm, seen.cut) < 20000;
+    if (!needHome && confOk && (cutScreen || cutBySound)) {
+      cutting = true; cutStart = cutScreen ? rawSince : now; cutSnd = false; seen.confirm = 0;
+      hint('Corte em andamento. Conta quando voltar para a tela inicial.');
+    }
+  } else {
+    if (snd && sndActive) cutSnd = true;
+    let why = null;
+    if (stableFor('home') > 1500) why = 'tela';
+    else if (snd && cutSnd && now - lastLoud > S.quiet * 1000 && now - seen.cut > S.quiet * 1000) why = 'som';
+    else if (snd && S.beepEnd && now - lastBeep < 500 && now - cutStart > 5000) why = 'bipe';
+    if (why) {
+      const dur = now - cutStart;
+      cutting = false; needHome = why !== 'tela';
+      addCount(1, {d: dur, r: why}); feedback();
+      hint('Corte contado (' + mmss(dur) + ', ' + WHY[why] + ').');
+    }
+  }
+  const ph = $('phase');
+  ph.textContent = cutting ? 'cortando' : 'aguardando'; ph.className = 'pill ' + (cutting ? 'p-cut' : 'p-idle');
+  $('timer').textContent = cutting ? mmss(now - cutStart) : '';
+  $('ecoState').textContent = cutting ? 'cortando ' + mmss(now - cutStart) : 'aguardando';
+}
+
+// ---------- Ligar ----------
+let wake = null;
 async function keepAwake(){ try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running) keepAwake(); });
 
-$('bCam').onclick = async () => {
-  try {
-    // Resolução e quadros baixos: a tela da Camy muda devagar, isso reduz muito o aquecimento
-    const st = await navigator.mediaDevices.getUserMedia({audio: false, video: {
-      facingMode: {ideal: 'environment'}, width: {ideal: 320}, height: {ideal: 240}, frameRate: {ideal: 5, max: 10}}});
-    vid.srcObject = st; await vid.play(); resize(); if (!S.grid) setGrid();   // grade salva é mantida: não perde a calibração
-    $('bCam').disabled = true; $('bEco').disabled = false;
-    if (!loop) loop = setInterval(tick, 500);   // 2 leituras por segundo
-    if (!running && S.roi && STATES.every(k => S.tpl[k].length)) { $('bRun').onclick(); }
-    hint(running ? 'Calibração salva carregada. Contando.' : S.roi ? 'Área salva. Arraste para remarcar, ou ensine as telas abaixo.' : 'Arraste o dedo sobre a <b>faixa dos botões de baixo</b>, ou toque em <b>Usar imagem toda</b>.');
-    render();
-  } catch (e) {
-    hint('<span class="err">Não foi possível abrir a câmera: ' + (e.name || e) + '. Use o Chrome e permita a câmera.</span>');
+async function start(){
+  const video = {facingMode: {ideal: 'environment'}, width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 10, max: 15}};
+  const audio = {echoCancellation: false, noiseSuppression: false, autoGainControl: false};
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({video, audio: S.useSnd ? audio : false}); }
+  catch (e) {
+    try { st = await navigator.mediaDevices.getUserMedia({video}); hint('Microfone indisponível: usando só a câmera.'); }
+    catch (e2) { hint('<span class="err">Não foi possível abrir a câmera: ' + (e2.name || e2) + '. Use o Chrome e permita câmera e microfone.</span>'); return false; }
   }
-};
-
-function pt(e){ const r = ov.getBoundingClientRect(); return {x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))}; }
-ov.addEventListener('pointerdown', e => { if (!vid.srcObject) return; p0 = pt(e); drag = {x: p0.x, y: p0.y, w: 0, h: 0}; ov.setPointerCapture(e.pointerId); });
-ov.addEventListener('pointermove', e => { if (!p0) return; const p = pt(e); drag = {x: Math.min(p0.x, p.x), y: Math.min(p0.y, p.y), w: Math.abs(p.x - p0.x), h: Math.abs(p.y - p0.y)}; drawOverlay(); });
-ov.addEventListener('pointerup', () => {
-  if (!p0) return; p0 = null;
-  if (drag.w > .08 && drag.h > .03){
-    const moved = S.roi && STATES.some(k => S.tpl[k].length);
-    S.roi = drag; if (moved) S.tpl = {home: [], confirm: [], cut: []};
-    setGrid(); save(); render(); hint('Tela marcada. Agora ensine as 3 telas abaixo.' + (moved ? ' (amostras antigas apagadas)' : ''));
-  }
-  drag = null; drawOverlay();
-});
-
-$('bFull').onclick = () => {
-  if (!vid.srcObject) { hint('Ligue a câmera primeiro.'); return; }
-  const moved = S.roi && STATES.some(k => S.tpl[k].length);
-  S.roi = {x: .02, y: .02, w: .96, h: .96}; if (moved) S.tpl = {home: [], confirm: [], cut: []};
-  setGrid(); save(); render(); drawOverlay(); hint('Usando a imagem toda. Agora ensine as 3 telas abaixo.');
-};
-STATES.forEach(k => $('g-' + k).onclick = () => {
-  if (!vid.srcObject || !S.roi) { hint('Ligue a câmera e marque a tela primeiro.'); return; }
-  S.tpl[k].push(sample()); if (S.tpl[k].length > 6) S.tpl[k].shift();
-  save(); render(); hint('Amostra de <b>' + NAMES[k] + '</b> gravada.');
-});
-
+  vid.srcObject = st; await vid.play();
+  startAudio(st);
+  setInterval(screenTick, 333); setInterval(soundTick, 100); setInterval(decide, 250);
+  $('bOn').disabled = true; $('bRun').disabled = false; $('bEco').disabled = false;
+  running = true; keepAwake();
+  hint('Contando. Aponte para os botões de baixo da tela da Camy.');
+  return true;
+}
+$('bOn').onclick = start;
 $('bRun').onclick = () => {
-  running = !running; raw = null; rawN = 0; stable = null; cutting = false; confAt = 0;
-  $('bRun').textContent = running ? 'Pausar' : 'Iniciar';
-  showState('unk'); hint(running ? 'Contando. Mantenha o celular parado.' : 'Pausado.');
-  if (running) keepAwake(); else if (wake) { wake.release(); wake = null; }
+  running = !running; cutting = false;
+  $('bRun').textContent = running ? 'Pausar' : 'Continuar';
+  if (!running) { $('phase').textContent = 'pausado'; $('phase').className = 'pill'; $('timer').textContent = ''; hint('Pausado.'); if (wake) { wake.release(); wake = null; } }
+  else { hint('Contando.'); keepAwake(); }
 };
 $('bEco').onclick = () => { $('eco').classList.add('show'); keepAwake(); };
 $('eco').onclick = () => $('eco').classList.remove('show');
@@ -297,24 +301,20 @@ function ask(txt, fn){ $('dlgTxt').textContent = txt; dlgAct = fn; $('dlg').clas
 $('dNo').onclick = () => $('dlg').classList.remove('show');
 $('dYes').onclick = () => { dlgAct && dlgAct(); $('dlg').classList.remove('show'); };
 $('bReset').onclick = () => ask('Zerar o contador e apagar o registro?', () => { S.count = 0; S.log = []; save(); render(); });
-$('bClear').onclick = () => ask('Apagar as amostras das 3 telas?', () => { S.tpl = {home: [], confirm: [], cut: []}; save(); render(); });
 $('bPlus').onclick = () => addCount(1);
 $('bMinus').onclick = () => { if (S.count > 0) addCount(-1); };
-$('tol').oninput = e => { S.tol = +e.target.value; save(); render(); };
+$('useSnd').onchange = e => { S.useSnd = e.target.checked; save(); if (S.useSnd && vid.srcObject && !analyser) hint('Recarregue a página para ligar o microfone.'); };
+$('sndThr').oninput = e => { S.sndThr = +e.target.value; save(); render(); };
+$('quiet').oninput = e => { S.quiet = +e.target.value; save(); render(); };
+$('beepEnd').onchange = e => { S.beepEnd = e.target.checked; save(); };
 $('needConf').onchange = e => { S.needConf = e.target.checked; save(); };
 $('beep').onchange = e => { S.beep = e.target.checked; save(); };
-
+addEventListener('resize', drawOverlay);
 render();
 
-// Já calibrado? Liga a câmera e começa a contar sozinho (se o Chrome já tiver permissão da câmera)
+// Abre já contando quando o Chrome lembra a permissão da câmera
 (async () => {
-  if (!S.roi || STATES.some(k => !S.tpl[k].length)) return;
-  try {
-    const p = await navigator.permissions.query({name: 'camera'});
-    if (p.state !== 'granted') { hint('Calibração salva. Toque em <b>Ligar câmera</b>; depois de permitir uma vez, o app passa a iniciar sozinho.'); return; }
-  } catch (e) { return; }
-  await $('bCam').onclick();
-  if (vid.srcObject && !running) { $('bRun').onclick(); hint('Calibração salva carregada. Contando.'); }
+  try { if ((await navigator.permissions.query({name: 'camera'})).state === 'granted') start(); } catch (e) {}
 })();
 }
 </script>
