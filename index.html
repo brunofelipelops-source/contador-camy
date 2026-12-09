@@ -247,10 +247,11 @@ $('bCam').onclick = async () => {
     // Resolução e quadros baixos: a tela da Camy muda devagar, isso reduz muito o aquecimento
     const st = await navigator.mediaDevices.getUserMedia({audio: false, video: {
       facingMode: {ideal: 'environment'}, width: {ideal: 320}, height: {ideal: 240}, frameRate: {ideal: 5, max: 10}}});
-    vid.srcObject = st; await vid.play(); resize(); setGrid();
+    vid.srcObject = st; await vid.play(); resize(); if (!S.grid) setGrid();   // grade salva é mantida: não perde a calibração
     $('bCam').disabled = true; $('bEco').disabled = false;
     if (!loop) loop = setInterval(tick, 500);   // 2 leituras por segundo
-    hint(S.roi ? 'Área salva. Arraste para remarcar, ou ensine as telas abaixo.' : 'Arraste o dedo sobre a <b>faixa dos botões de baixo</b>, ou toque em <b>Usar imagem toda</b>.');
+    if (!running && S.roi && STATES.every(k => S.tpl[k].length)) { $('bRun').onclick(); }
+    hint(running ? 'Calibração salva carregada. Contando.' : S.roi ? 'Área salva. Arraste para remarcar, ou ensine as telas abaixo.' : 'Arraste o dedo sobre a <b>faixa dos botões de baixo</b>, ou toque em <b>Usar imagem toda</b>.');
     render();
   } catch (e) {
     hint('<span class="err">Não foi possível abrir a câmera: ' + (e.name || e) + '. Use o Chrome e permita a câmera.</span>');
@@ -304,6 +305,17 @@ $('needConf').onchange = e => { S.needConf = e.target.checked; save(); };
 $('beep').onchange = e => { S.beep = e.target.checked; save(); };
 
 render();
+
+// Já calibrado? Liga a câmera e começa a contar sozinho (se o Chrome já tiver permissão da câmera)
+(async () => {
+  if (!S.roi || STATES.some(k => !S.tpl[k].length)) return;
+  try {
+    const p = await navigator.permissions.query({name: 'camera'});
+    if (p.state !== 'granted') { hint('Calibração salva. Toque em <b>Ligar câmera</b>; depois de permitir uma vez, o app passa a iniciar sozinho.'); return; }
+  } catch (e) { return; }
+  await $('bCam').onclick();
+  if (vid.srcObject && !running) { $('bRun').onclick(); hint('Calibração salva carregada. Contando.'); }
+})();
 }
 </script>
 </body>
