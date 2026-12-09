@@ -86,7 +86,9 @@ ul{margin:6px 0 0;padding-left:20px;font-size:14px}
 
 <div class="card">
   <label><input type="checkbox" id="needConf"> Contar só cortes iniciados pelo botão Repetir</label>
-  <label><input type="checkbox" id="beep"> Vibrar e bipar ao contar</label>
+  <label><input type="checkbox" id="beep"> Tocar som e vibrar a cada contagem</label>
+  <div class="row"><button id="bTest">Testar som</button></div>
+  <div class="sub">Se não ouvir: aumente o volume de mídia do celular e toque uma vez na tela depois de abrir o app.</div>
 </div>
 
 <div class="card">
@@ -138,15 +140,27 @@ function addCount(n, extra){
   if (S.log.length > 5000) S.log = S.log.slice(-5000);
   save(); render();
 }
+// Som de contagem: o Chrome só libera áudio depois de um toque na tela, por isso o áudio é
+// "destravado" no primeiro toque (Ligar ou qualquer lugar da página).
 let audioOut = null;
+function unlockAudio(){
+  try { audioOut = audioOut || new AudioContext(); if (audioOut.state === 'suspended') audioOut.resume(); } catch (e) {}
+}
+addEventListener('pointerdown', unlockAudio);
+function ding(){
+  unlockAudio(); if (!audioOut) return;
+  const t = audioOut.currentTime;
+  [[880, 0], [1320, .14]].forEach(([f, dt]) => {   // "plim" em dois tons
+    const o = audioOut.createOscillator(), g = audioOut.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(.5, t + dt + .01); g.gain.exponentialRampToValueAtTime(.001, t + dt + .35);
+    o.connect(g).connect(audioOut.destination); o.start(t + dt); o.stop(t + dt + .4);
+  });
+}
 function feedback(){
   if (!S.beep) return;
-  try { navigator.vibrate && navigator.vibrate(150); } catch (e) {}
-  try {
-    audioOut = audioOut || new AudioContext();
-    const o = audioOut.createOscillator(), g = audioOut.createGain();
-    o.frequency.value = 660; g.gain.value = .12; o.connect(g).connect(audioOut.destination); o.start(); o.stop(audioOut.currentTime + .15);
-  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+  ding();
 }
 
 // ---------- Tela ----------
@@ -266,6 +280,7 @@ $('bPlus').onclick = () => addCount(1);
 $('bMinus').onclick = () => { if (S.count > 0) addCount(-1); };
 $('needConf').onchange = e => { S.needConf = e.target.checked; save(); };
 $('beep').onchange = e => { S.beep = e.target.checked; save(); };
+$('bTest').onclick = () => { ding(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {} };
 addEventListener('resize', drawOverlay);
 render();
 
